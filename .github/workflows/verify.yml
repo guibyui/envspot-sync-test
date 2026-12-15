@@ -1,0 +1,33 @@
+name: verify-synced-secrets
+on:
+  workflow_dispatch:
+    inputs:
+      expected_a:
+        description: sha256 of the expected SYNC_TEST_A value (empty = expect it absent)
+        required: false
+        default: ""
+      expected_b:
+        description: sha256 of the expected SYNC_TEST_B value (empty = expect it absent)
+        required: false
+        default: ""
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare hashes (values are never printed)
+        env:
+          SYNC_TEST_A: ${{ secrets.SYNC_TEST_A }}
+          SYNC_TEST_B: ${{ secrets.SYNC_TEST_B }}
+          EXPECTED_A: ${{ inputs.expected_a }}
+          EXPECTED_B: ${{ inputs.expected_b }}
+        run: |
+          fail=0
+          check() {
+            name="$1"; value="$2"; expected="$3"
+            if [ -z "$value" ]; then actual="(absent)"; else actual=$(printf %s "$value" | sha256sum | cut -d' ' -f1); fi
+            want="${expected:-(absent)}"
+            if [ "$actual" = "$want" ]; then echo "MATCH    $name"; else echo "MISMATCH $name actual=$actual expected=$want"; fail=1; fi
+          }
+          check SYNC_TEST_A "$SYNC_TEST_A" "$EXPECTED_A"
+          check SYNC_TEST_B "$SYNC_TEST_B" "$EXPECTED_B"
+          exit $fail
